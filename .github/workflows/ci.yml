@@ -195,6 +195,8 @@ jobs:
         run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - name: Released migrations unchanged
+        run: npm run test:released-migrations
       - name: List unit tests
         # The gate requires every listed test to appear in the results, not just every file.
         env:
@@ -309,6 +311,9 @@ jobs:
         # `db lint` is a plpgsql checker, not the advisors. The CLI has no advisors command, so the
         # rules live in supabase/advisors.sql and this step fails on any blocking finding.
         run: node scripts/run-advisors.mjs
+      - name: RPC contracts
+        if: matrix.shard == 1
+        run: npm run test:rpc-contracts
       - uses: actions/upload-artifact@v4
         if: always()
         with:

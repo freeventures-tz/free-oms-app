@@ -27,7 +27,7 @@ import { describeCandidate } from "@/scripts/testing/release.mjs";
 type Call = { command: string; args: string[] };
 
 const MIGRATIONS = join("supabase", "migrations");
-const MANIFEST = join("supabase", "release-checks", "v0130_migration_manifest.txt");
+const MANIFEST = join("supabase", "release-checks", "v0140_migration_manifest.txt");
 
 /**
  * A disposable copy of what the command reads and moves: the migrations and the released-history

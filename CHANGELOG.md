@@ -2,6 +2,18 @@
 
 What each release of Free Ventures OMS adds, in plain language.
 
+## [0.14.1] — 2026-12-09
+
+Automated checks now catch changed released migrations, mismatched RPC arguments, and broken
+table embeds early before pruning older redundant tests.
+
+### IMPROVED
+
+- Released migrations up to v0.14.0 are now pinned so any accidental edit or out-of-order file
+  fails immediately during static checks.
+- Every database procedure call in the application is now verified against live database
+  parameter names and required defaults, alongside a consolidated check of every table embed.
+
 ## [0.14.0] — 2026-11-13
 
 A Director can now record who is accountable for an imprest loss or a count shortage.

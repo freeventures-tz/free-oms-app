@@ -252,6 +252,7 @@
       "tests/integration/api-boundaries.test.ts",
       "tests/integration/authority.test.ts",
       "tests/integration/director-set-concurrency.test.ts",
+      "tests/integration/embeds.test.ts",
       "tests/integration/provisioning.test.ts",
       "tests/integration/recovery.test.ts",
       "tests/integration/till-count.test.ts"
