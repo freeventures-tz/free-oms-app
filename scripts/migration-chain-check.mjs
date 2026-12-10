@@ -165,10 +165,11 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { assertReleasedMigrationsUnchanged } from "./check-released-migrations.mjs";
 
 /** The last migration BEFORE Part C. Everything up to and including this is Part B's database. */
 const PART_B_VERSION = "20260814000300";
@@ -392,13 +393,6 @@ const V0110_PRESERVATION = join("supabase", "release-checks", "v0110_preservatio
 const V0121_PRESERVATION = join("supabase", "release-checks", "v0121_preservation.sql");
 const V0122_TILL_PRESERVATION = join("supabase", "release-checks", "v0122_till_preservation.sql");
 const V0130_PRESERVATION = join("supabase", "release-checks", "v0130_preservation.sql");
-
-/**
- * All 56 released migrations (issue #84). Its first 54 lines are the v0.12.1 manifest unchanged, so
- * this checks everything that one did, the report imprest section migration v0.12.2 released and
- * the till count migration v0.13.0 released.
- */
-const MIGRATION_MANIFEST = join("supabase", "release-checks", "v0130_migration_manifest.txt");
 
 /**
  * The two phases of the proof, each with its own starting migration and its own preservation query.
@@ -1216,72 +1210,7 @@ function withMigrationsUpTo(root, upTo, run) {
   }
 }
 
-/**
- * The 39 released migrations, byte for byte as v0.1.0 applied them.
- *
- * A released migration is HISTORY. The hosted database has already run those exact bytes, so
- * editing one does not change what production did — it only makes this repository disagree with
- * it, and every future `db reset` would then build a database no deployment has ever been. The
- * correction for a released migration is always a NEW forward migration.
- *
- * Nothing enforced that. This does: the manifest records the sha256 of each released file at
- * `4098067` (v0.1.0), and the run refuses to continue if one has moved.
- *
- * LINE ENDINGS ARE NORMALISED FIRST, and that is not a loophole. `core.autocrlf` is on for Windows
- * checkouts, so the working tree holds CRLF where the repository holds LF, and hashing the file as
- * it sits on disk would fail on one developer machine and pass on another. What the hosted database
- * received is the repository bytes, which is what this compares.
- */
-function assertReleasedMigrationsUnchanged({ root, log }) {
-  const manifest = readFileSync(join(root, MIGRATION_MANIFEST), "utf8")
-    .split(/\r?\n/)
-    .filter((line) => line.trim() && !line.startsWith("#"))
-    .map((line) => {
-      const [digest, name] = line.trim().split(/\s+/);
-      return { digest, name };
-    });
-
-  const moved = [];
-  for (const { digest, name } of manifest) {
-    const path = join(root, "supabase", "migrations", name);
-    let actual;
-    try {
-      actual = createHash("sha256")
-        .update(readFileSync(path, "utf8").replace(/\r\n/g, "\n"))
-        .digest("hex");
-    } catch {
-      moved.push(`${name} is missing`);
-      continue;
-    }
-    if (actual !== digest) moved.push(`${name} changed`);
-  }
-
-  if (moved.length > 0) {
-    throw new Error(
-      `released migrations must never be edited: ${moved.join(", ")}. Correct a released ` +
-        "migration with a NEW forward migration, never by rewriting history the hosted database " +
-        "has already applied.",
-    );
-  }
-
-  // And nothing may be INSERTED among them either: a new migration sorts after the released ones
-  // or it changes the order in which the hosted database would have applied them.
-  const onDisk = readdirSync(join(root, "supabase", "migrations")).filter((n) => n.endsWith(".sql")).sort();
-  const released = manifest.map((m) => m.name);
-  const prefix = onDisk.slice(0, released.length);
-
-  if (prefix.join("|") !== released.join("|")) {
-    throw new Error(
-      "the released migrations are no longer the first " + released.length + " in the chain: " +
-        `found ${prefix.join(", ")}`,
-    );
-  }
-
-  log(
-    `--- ${released.length} released migrations unchanged; ` +
-      `${onDisk.length - released.length} new after them ---`,
-  );
-}
+/** Released-history immutability is checked by `check-released-migrations.mjs`. */
 
 /**
  * The whole check, with its commands injected.
