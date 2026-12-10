@@ -22,7 +22,7 @@ This is the authoritative reference for how Free Ventures OMS is tested and rele
 - **Individual suites:**
   - `npm run test:released-migrations` — SHA-256 and order verification of pinned released migrations.
   - `npm run test:db` — all pgTAP database tests (`supabase test db`).
-  - `npm run db:advisors` — `supabase db lint --level warning` and `scripts/run-advisors.mjs`.
+  - `npm run db:advisors` — `supabase db lint --schema public,api,private --level warning --fail-on warning` (`npm run db:lint`) and `scripts/run-advisors.mjs`.
   - `npm run test:rpc-contracts` — compares app `rpc()` call sites against live `api.*` function signatures in PostgreSQL (`scripts/check-rpc-contracts.mjs`).
   - `npm run test:integration` — resets the local DB and runs HTTP integration tests against PostgREST and Auth (authority, boundaries, provisioning, recovery, dropped responses, embeds, storage, and concurrency invariants).
   - `npm run test:report-workers` — runs multi-session `psql` concurrency, timeout, and lease-expiry tests for scheduled reports.
@@ -37,7 +37,7 @@ This is the authoritative reference for how Free Ventures OMS is tested and rele
    - Verifies lockfile agreement (`lock-check.mjs`), restores `node_modules` and static caches (`.eslintcache`, `tsconfig.tsbuildinfo`, `.next/cache`) except on nightly runs, and runs `test:released-migrations`, `lint`, `typecheck`, `test:unit`, and `build`.
    - Builds with `OMS_CI_SKIP_BUILD_TYPECHECK=1`, which enables `typescript.ignoreBuildErrors` in `next.config.ts` only during CI builds because `npm run typecheck` already ran in the same job. Never set `OMS_CI_SKIP_BUILD_TYPECHECK` on Vercel.
 2. **`db-and-api` (`Database & API`):**
-   - Starts local Supabase (excluding unused services) in parallel with `npm ci` on cache misses, runs `supabase test db` (transactional `BEGIN..ROLLBACK`), `supabase db lint --level warning`, and `node scripts/run-advisors.mjs`, writes `.env.test.local` from `supabase status -o env`, and runs `test:rpc-contracts` plus `vitest run --project integration` (`FV_BENCHMARK=0`).
+   - Starts local Supabase (excluding unused services) in parallel with `npm ci` on cache misses, runs `supabase test db` (transactional `BEGIN..ROLLBACK`), `supabase db lint --schema public,api,private --level warning --fail-on warning`, and `node scripts/run-advisors.mjs`, writes `.env.test.local` from `supabase status -o env`, and runs `test:rpc-contracts` plus `vitest run --project integration` (`FV_BENCHMARK=0`).
    - Runs `npm run test:report-workers` and `npm run test:migration-chain` on nightly runs and whenever `supabase/migrations/**`, `supabase/migration-chain/**`, `supabase/release-checks/**`, `scripts/migration-chain-check.mjs`, `tests/support/**`, or the report-worker test files changed.
 3. **`e2e` (`E2E`):**
    - Overlaps `supabase start`, Playwright Chromium installation/OS deps (with `~/.cache/ms-playwright` cached per Playwright version outside nightly runs), and `OMS_CI_SKIP_BUILD_TYPECHECK=1 npm run build`.
