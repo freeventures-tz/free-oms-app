@@ -2,6 +2,21 @@
 
 What each release of Free Ventures OMS adds, in plain language.
 
+## [0.14.2] — 2026-12-10
+
+CI now runs three parallel jobs reporting to Development Gate, removes unused local stack
+services and custom test-routing scripts, and moves the mobile stock benchmark to the nightly
+schedule.
+
+### IMPROVED
+
+- Pull requests and pushes to `main` now run three fixed jobs (`check`, `db-and-api`, and `e2e`),
+  with redundant build typechecks skipped in CI and lint/TypeScript/browser caches enabled.
+- Unused local Supabase services (`db.seed`, `realtime`, `local_smtp`, `storage.vector`,
+  `edge_runtime`, and `analytics`) are turned off by default so local and CI stacks start faster.
+- The mobile stock latency benchmark (`e2e/stock-mobile-benchmark.spec.ts`) now runs once a night
+  after a clean database reset instead of waiting for manual release candidates.
+
 ## [0.14.1] — 2026-12-09
 
 Automated checks now catch changed released migrations, mismatched RPC arguments, and broken
