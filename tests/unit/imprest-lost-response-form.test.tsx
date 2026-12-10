@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
@@ -94,6 +95,44 @@ describe("a funding request whose answer was lost", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Funding request submitted.");
     expect(requestFundingAction).toHaveBeenCalledTimes(2);
     expect(keyOf(requestFundingAction, 1)).toBe(keyOf(requestFundingAction, 0));
+  });
+
+  it("keeps the same key on a returned unconfirmed outcome until a subsequent success", async () => {
+    const user = userEvent.setup();
+    requestFundingAction
+      .mockResolvedValueOnce({ error: "imprestErrors.unconfirmed" })
+      .mockResolvedValueOnce({ successKey: "imprest.success.requested" })
+      .mockResolvedValueOnce({ successKey: "imprest.success.requested" });
+
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <RequestFundingForm />
+      </NextIntlClientProvider>,
+    );
+    await user.type(screen.getByLabelText("Amount requested (TZS)"), "50000");
+    await user.type(screen.getByLabelText("What the money is for"), "Yard float");
+    await user.click(screen.getByRole("button", { name: "Submit request" }));
+
+    expect(await screen.findByText(en.imprestErrors.unconfirmed)).toBeVisible();
+    expect(screen.getByLabelText("Amount requested (TZS)")).toHaveValue("50000");
+
+    // Resubmitting via the form reads the live key from useFreshKey rather than controller.retry.
+    await user.click(screen.getByRole("button", { name: "Submit request" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Funding request submitted.");
+    expect(requestFundingAction).toHaveBeenCalledTimes(2);
+    expect(typeof keyOf(requestFundingAction, 0)).toBe("string");
+    expect(keyOf(requestFundingAction, 0)).toBeTruthy();
+    expect(keyOf(requestFundingAction, 1)).toBe(keyOf(requestFundingAction, 0));
+
+    // After a settled success, the form resets and the next request draws a fresh key.
+    expect(screen.getByLabelText("Amount requested (TZS)")).toHaveValue("");
+    await user.type(screen.getByLabelText("Amount requested (TZS)"), "25000");
+    await user.type(screen.getByLabelText("What the money is for"), "Fuel");
+    await user.click(screen.getByRole("button", { name: "Submit request" }));
+
+    await waitFor(() => expect(requestFundingAction).toHaveBeenCalledTimes(3));
+    expect(keyOf(requestFundingAction, 2)).not.toBe(keyOf(requestFundingAction, 1));
   });
 });
 

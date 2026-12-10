@@ -2,6 +2,23 @@
 
 What each release of Free Ventures OMS adds, in plain language.
 
+## [0.14.3] — 2026-12-10
+
+Test suites are pruned to focus on unique runtime risks, speed up feedback, and keep database,
+contract, and smoke coverage intact.
+
+### IMPROVED
+
+- Unit checks now run in Node by default (18 focused files covering paging loaders, uncertain
+  network outcomes across every command adapter, security rules, and build/migration guards),
+  opting into `jsdom` only where component state is tested.
+- HTTP integration checks focus on boundary, auth, recovery, lost-response, embed, storage, and
+  race invariants, while scheduled report worker concurrency and timeout tests run when migrations
+  or worker helpers change and on nightly runs.
+- Upgrade preservation now validates the current v0.14.0 boundary in a single populated fixture pass
+  instead of repeating historical releases, and E2E checks focus on desktop smoke routes, mobile
+  shell checks, and the nightly mobile stock benchmark alongside all 30 pgTAP suites.
+
 ## [0.14.2] — 2026-12-10
 
 CI now runs three parallel jobs reporting to Development Gate, removes unused local stack

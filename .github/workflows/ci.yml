@@ -141,7 +141,7 @@ jobs:
         env:
           FV_BENCHMARK: "0"
         run: npx vitest run --project integration
-      - name: Decide migration chain
+      - name: Decide migration & report-worker checks
         id: chain
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -149,7 +149,16 @@ jobs:
         run: |
           set -euo pipefail
           run_chain="false"
-          paths=(supabase/migrations/ scripts/migration-chain-check.mjs supabase/release-checks/)
+          paths=(
+            supabase/migrations/
+            supabase/migration-chain/
+            supabase/release-checks/
+            scripts/migration-chain-check.mjs
+            tests/support/
+            tests/integration/report-claim-concurrency.test.ts
+            tests/integration/report-generation-timeout.test.ts
+            tests/integration/report-lease-expiry.test.ts
+          )
           if [ "$EVENT_NAME" = "schedule" ]; then
             run_chain="true"
           elif [ "$EVENT_NAME" = "pull_request" ]; then
@@ -164,14 +173,17 @@ jobs:
             fi
           fi
           echo "run=$run_chain" >> "$GITHUB_OUTPUT"
-      - name: Migration chain
+      - name: Report worker concurrency & timeouts
+        if: steps.chain.outputs.run == 'true'
+        run: npm run test:report-workers
+      - name: Migration chain (v0.14.0 live upgrade proof)
         if: steps.chain.outputs.run == 'true'
         run: npm run test:migration-chain
 
   e2e:
     name: E2E
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
