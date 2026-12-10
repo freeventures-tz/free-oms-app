@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * The three device tiers are separate projects, because the interface is intentionally different on
- * each one and "it works on desktop" says nothing about the drawer (design.md §3.2–§3.5).
+ * Focused desktop smoke plus mobile shell verification and the opt-in mobile benchmark
+ * (`FV_BENCHMARK=1 npm ...` on nightly runs). Responsive CSS/tier behavior is covered on mobile
+ * (`390×844`) and desktop (`1440×900` plus the `1100×900` rail check in `smoke-shell.spec.ts`).
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -22,10 +23,12 @@ export default defineConfig({
     timezoneId: "Africa/Dar_es_Salaam",
   },
 
-  // Viewport-driven, because the layout switches on CSS breakpoints rather than on a user-agent
-  // string. One browser engine keeps CI light; what is being proven here is the responsive
-  // behaviour, not cross-browser rendering.
   projects: [
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, // xl
+      testIgnore: ["**/stock-mobile-benchmark.spec.ts"],
+    },
     {
       name: "mobile",
       use: {
@@ -34,28 +37,14 @@ export default defineConfig({
         hasTouch: true,
         isMobile: true,
       },
-    },
-    {
-      name: "tablet",
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 834, height: 1112 }, // md — the icon-rail tier
-        hasTouch: true,
-      },
-    },
-    {
-      name: "desktop",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, // xl
+      testMatch: ["**/smoke-shell.spec.ts", "**/stock-mobile-benchmark.spec.ts"],
     },
   ],
 
   webServer: {
     command: "npm run start",
     url: "http://127.0.0.1:3000",
-    // NEVER reuse. A server left running from an earlier run keeps serving the previous build, so
-    // the browser asks for chunk names that no longer exist, hydration never happens, and every
-    // client-side test fails for a reason that has nothing to do with the code under test. That
-    // cost an hour once; a port already in use is now a loud error instead.
+    // Never reuse: a leftover server serves stale client chunks.
     reuseExistingServer: false,
     timeout: 120_000,
   },

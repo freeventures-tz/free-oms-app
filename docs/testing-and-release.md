@@ -9,7 +9,7 @@ This is the authoritative reference for how Free Ventures OMS is tested and rele
 | --- | --- | --- |
 | Policy in `AGENTS.md` (*Checks*, *Releasing*) | In force | Run `npm run check` before every PR and after every rebase. Every merge to `main` carries a SemVer tag and a changelog entry |
 | Three-job CI reporting to **Development Gate** | In force | Pull requests, pushes to `main` and nightly runs execute `check`, `db-and-api` and `e2e`, and merge readiness is reported as **Development Gate** |
-| Nightly clean run and mobile stock benchmark | In force | Every night at `01:00 UTC` on `main`, CI skips package/static/browser caches, runs every suite including the full migration chain, and runs `e2e/stock-mobile-benchmark.spec.ts` on mobile after `supabase db reset` |
+| Nightly clean run and mobile stock benchmark | In force | Every night at `01:00 UTC` on `main`, CI skips package/static/browser caches, runs every suite including report workers and the v0.14.0 live upgrade proof, and runs `e2e/stock-mobile-benchmark.spec.ts` on mobile after `supabase db reset` |
 | Blocking merge protection | **Not activated** | Branch protection requiring **Development Gate** on `main` can only be set by the Owner in GitHub settings (section 6) |
 | Controlled production promotion (deploy and migration hold) | Proposed | Vercel and the Supabase GitHub integration follow `main` automatically (section 4) |
 | Restoration exercise | Proposed | Procedure drafted in section 5; never executed |
@@ -24,9 +24,10 @@ This is the authoritative reference for how Free Ventures OMS is tested and rele
   - `npm run test:db` — all pgTAP database tests (`supabase test db`).
   - `npm run db:advisors` — `supabase db lint --level warning` and `scripts/run-advisors.mjs`.
   - `npm run test:rpc-contracts` — compares app `rpc()` call sites against live `api.*` function signatures in PostgreSQL (`scripts/check-rpc-contracts.mjs`).
-  - `npm run test:integration` — resets the local DB and runs HTTP integration tests against PostgREST and Auth.
-  - `npm run test:e2e` — resets the local DB and runs Playwright E2E tests across `mobile`, `tablet`, and `desktop`.
-  - `npm run test:migration-chain` — verifies historical release boundaries and counterexamples.
+  - `npm run test:integration` — resets the local DB and runs HTTP integration tests against PostgREST and Auth (authority, boundaries, provisioning, recovery, dropped responses, embeds, storage, and concurrency invariants).
+  - `npm run test:report-workers` — runs multi-session `psql` concurrency, timeout, and lease-expiry tests for scheduled reports.
+  - `npm run test:e2e` — resets the local DB and runs Playwright smoke tests across `desktop` (`1440×900`, with an `1100×900` rail check) and `mobile` (`390×844` shell checks, using a dedicated `signOutUser` account for session revocation tests).
+  - `npm run test:migration-chain` — builds a populated v0.14.0 database (`20261008000100`), applies any forward migrations, verifies character-for-character data preservation (`v0140_preservation.sql`), and restores cleanly.
 
 ## 3. CI workflow and Development Gate
 
@@ -37,7 +38,7 @@ This is the authoritative reference for how Free Ventures OMS is tested and rele
    - Builds with `OMS_CI_SKIP_BUILD_TYPECHECK=1`, which enables `typescript.ignoreBuildErrors` in `next.config.ts` only during CI builds because `npm run typecheck` already ran in the same job. Never set `OMS_CI_SKIP_BUILD_TYPECHECK` on Vercel.
 2. **`db-and-api` (`Database & API`):**
    - Starts local Supabase (excluding unused services) in parallel with `npm ci` on cache misses, runs `supabase test db` (transactional `BEGIN..ROLLBACK`), `supabase db lint --level warning`, and `node scripts/run-advisors.mjs`, writes `.env.test.local` from `supabase status -o env`, and runs `test:rpc-contracts` plus `vitest run --project integration` (`FV_BENCHMARK=0`).
-   - Runs `npm run test:migration-chain` on nightly runs and whenever `supabase/migrations/**`, `scripts/migration-chain-check.mjs`, or `supabase/release-checks/**` changed.
+   - Runs `npm run test:report-workers` and `npm run test:migration-chain` on nightly runs and whenever `supabase/migrations/**`, `supabase/migration-chain/**`, `supabase/release-checks/**`, `scripts/migration-chain-check.mjs`, `tests/support/**`, or the report-worker test files changed.
 3. **`e2e` (`E2E`):**
    - Overlaps `supabase start`, Playwright Chromium installation/OS deps (with `~/.cache/ms-playwright` cached per Playwright version outside nightly runs), and `OMS_CI_SKIP_BUILD_TYPECHECK=1 npm run build`.
    - Writes the deterministic CLI `2.113.0` local URL and publishable key to `.env.local` before the build, verifies the publishable key against `supabase status -o env` after boot, and appends `SUPABASE_SECRET_KEY` from `supabase status -o env` (never committed to git) before running `npx playwright test` (`FV_BENCHMARK=0`).
