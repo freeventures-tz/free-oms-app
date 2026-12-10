@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { cpSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,14 +17,21 @@ function disposableMigrationsRoot() {
   return root;
 }
 
+function currentForwardMigrationCount(): number {
+  const total = readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).length;
+  return total - 57;
+}
+
 describe("released migration immutability", () => {
   it("accepts the current repository with all 57 v0.14.0 migrations intact", () => {
+    const forward = currentForwardMigrationCount();
+    expect(forward).toBeGreaterThanOrEqual(0);
     const messages: string[] = [];
     assertReleasedMigrationsUnchanged({
       root: process.cwd(),
       log: (line: string) => messages.push(line),
     });
-    expect(messages[0]).toContain("57 released migrations unchanged; 0 new after them");
+    expect(messages[0]).toContain(`57 released migrations unchanged; ${forward} new after them`);
   });
 
   it("normalizes CRLF line endings so Windows checkouts match LF repository digests", () => {
@@ -83,16 +90,17 @@ describe("released migration immutability", () => {
   });
 
   it("permits adding new migrations strictly after migration 57", () => {
+    const forward = currentForwardMigrationCount();
     const root = disposableMigrationsRoot();
     try {
       writeFileSync(
-        join(root, "supabase", "migrations", "20261009000100_next_feature.sql"),
+        join(root, "supabase", "migrations", "20991231235959_next_feature.sql"),
         "-- forward migration\n",
         "utf8",
       );
       const messages: string[] = [];
       assertReleasedMigrationsUnchanged({ root, log: (line: string) => messages.push(line) });
-      expect(messages[0]).toContain("57 released migrations unchanged; 1 new after them");
+      expect(messages[0]).toContain(`57 released migrations unchanged; ${forward + 1} new after them`);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

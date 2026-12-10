@@ -2,6 +2,17 @@
 
 What each release of Free Ventures OMS adds, in plain language.
 
+## [0.14.4] — 2026-12-10
+
+PL/pgSQL warnings in database functions now fail local checks and CI instead of passing silently.
+
+### IMPROVED
+
+- Database linting now checks the `public`, `api`, and `private` schemas with `--fail-on warning`
+  in `npm run db:lint`, `npm run db:advisors`, and CI.
+- Cleaned up the unused `v_actor` variable in `api.admin_accountability_queue` so every function
+  passes strict linting without warnings.
+
 ## [0.14.3] — 2026-12-10
 
 Test suites are pruned to focus on unique runtime risks, speed up feedback, and keep database,

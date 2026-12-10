@@ -1,6 +1,6 @@
 {
   "name": "free-oms-app",
-  "version": "0.14.3",
+  "version": "0.14.4",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -16,14 +16,14 @@
     "db:start": "supabase start",
     "db:start:fast": "supabase start -x studio,postgres-meta,logflare,vector,edge-runtime,imgproxy,realtime,mailpit",
     "db:reset": "supabase db reset",
-    "db:lint": "supabase db lint --level warning",
+    "db:lint": "supabase db lint --schema public,api,private --level warning --fail-on warning",
     "test:db": "supabase test db",
     "test:migration-chain": "node scripts/migration-chain-check.mjs",
     "test:released-migrations": "node scripts/check-released-migrations.mjs",
     "test:rpc-contracts": "node scripts/check-rpc-contracts.mjs",
     "bootstrap:director": "tsx scripts/bootstrap-director.ts",
     "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run build",
-    "db:advisors": "supabase db lint --level warning && node scripts/run-advisors.mjs",
+    "db:advisors": "npm run db:lint && node scripts/run-advisors.mjs",
     "check": "node scripts/testing/check.mjs"
   },
   "dependencies": {

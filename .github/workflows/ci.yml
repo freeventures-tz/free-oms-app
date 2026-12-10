@@ -117,7 +117,7 @@ jobs:
       - name: pgTAP
         run: supabase test db
       - name: Database lint
-        run: supabase db lint --level warning
+        run: supabase db lint --schema public,api,private --level warning --fail-on warning
       - name: Database advisors
         run: node scripts/run-advisors.mjs
       - name: Write local test environment
