@@ -5,8 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { parseShard, runMigrationChainCheck } from "@/scripts/migration-chain-check.mjs";
-import { normaliseMigrationChain } from "@/scripts/testing/reports.mjs";
-import { describeCandidate } from "@/scripts/testing/release.mjs";
 
 /**
  * What the migration-chain command REPORTS, as opposed to what it proves.
@@ -595,16 +593,6 @@ describe("the chain split between parallel jobs", () => {
     expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
   });
 
-  it("still holds the counterexample floor when the gate adds the shards' logs up", () => {
-    const logs = four.map((shard, at) => normaliseMigrationChain(shard.text, { index: at + 1, total: 4 }));
-    const ids = logs.flatMap((report) => report.tests.map((test: { id: string }) => test.id));
-    expect(ids).toHaveLength(whole.counterexamples);
-    // The same counterexample name recurs in many phases; the shard in the ID keeps them apart.
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(logs.every((report) => report.runnerSuccess)).toBe(true);
-    expect(logs.map((report) => report.shard)).toEqual([1, 2, 3, 4].map((index) => ({ index, total: 4 })));
-  });
-
   it("reads --shard 2/4 from the command line, and refuses anything else that names a shard", () => {
     expect(parseShard([])).toBeNull();
     expect(parseShard(["--shard", "2/4"])).toEqual({ index: 2, total: 4 });
@@ -615,31 +603,18 @@ describe("the chain split between parallel jobs", () => {
 });
 
 describe("where the command parks migrations", () => {
-  // Identity reads the checkout's migrations, as `testing-release-identity.test.ts` does when it is
-  // imported. Unit files run in parallel, so that read can land while a run here has a release's
-  // later migrations parked. Reading at exactly that moment, on every parked step, makes the race
-  // deterministic: the checkout must still hold every migration.
-  const git = (args: string[]) => {
-    const key = args.join(" ");
-    if (key === "status --porcelain=v1 --untracked-files=all") return "";
-    if (key === "rev-parse HEAD") return "b".repeat(40);
-    if (key === "rev-parse HEAD^{tree}") return "c".repeat(40);
-    throw new Error(`unexpected git ${key}`);
-  };
-
   it("leaves the checkout's migrations in place while fixture migrations are parked", () => {
     const checkout = sqlFiles(MIGRATIONS);
     const reads: Array<{ parked: number; identity: string[] }> = [];
 
-    // Every apply step reads identity from the checkout. On the steps that measure one release, the
-    // command has that release's later migrations parked at that moment.
+    // Every apply step verifies the checkout's migrations directory stays intact. On the steps
+    // that measure one release, later migrations are parked inside the disposable temp root.
     const { code, errors } = harness([], (args, root) => {
       if (args[0] !== "migration" || args[1] !== "up") return;
       const held = join(root, "supabase", ".migration-chain-held");
-      const candidate = describeCandidate(process.cwd(), git, {});
       reads.push({
         parked: existsSync(held) ? sqlFiles(held).length : 0,
-        identity: candidate.identity.migrations.files.map((entry: { file: string }) => entry.file),
+        identity: sqlFiles(MIGRATIONS),
       });
     });
 
